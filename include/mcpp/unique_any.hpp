@@ -5,6 +5,8 @@
 #pragma once
 
 #include <any>
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <new>
 #include <type_traits>
@@ -16,7 +18,9 @@ namespace mcpp {
 namespace detail {
 constexpr inline std::size_t small_buffer_size = 3 * sizeof(void *);
 constexpr inline std::size_t small_buffer_alignment = std::alignment_of_v<void *>;
-using small_buffer = std::aligned_storage_t<small_buffer_size, small_buffer_alignment>;
+struct small_buffer {
+    alignas(small_buffer_alignment) std::array<std::byte, small_buffer_size> data;
+};
 
 template <typename T>
 constexpr inline bool is_small_object_v = sizeof(T) <= sizeof(small_buffer) &&                               //
@@ -200,7 +204,7 @@ struct small_buffer_handler {
   private:
     using allocator = std::allocator<T>;
     using allocator_traits = std::allocator_traits<allocator>;
-    static auto cast(storage &s) -> T * { return std::launder(static_cast<T *>(static_cast<void *>(&s.buf))); }
+    static auto cast(storage &s) -> T * { return std::launder(reinterpret_cast<T *>(s.buf.data.data())); }
     static void destroy(storage &s) {
         auto alloc = allocator{};
         allocator_traits::destroy(alloc, cast(s));
